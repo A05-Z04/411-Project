@@ -9,16 +9,20 @@ struct CitySearchView: View {
     @StateObject private var viewModel = CitySearchViewModel()
 
     @Environment(\.modelContext) private var modelContext
+
+    // Follow the user's motion preference.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     @Query private var favoriteCities: [FavoriteCity]
 
     var body: some View {
-
         NavigationStack {
             VStack(spacing: 0) {
 
                 if viewModel.isLoading {
                     ProgressView("Searching cities...")
                         .padding()
+                        .transition(.opacity)
 
                 } else if let error = viewModel.errorMessage {
                     ContentUnavailableView(
@@ -26,6 +30,7 @@ struct CitySearchView: View {
                         systemImage: "wifi.exclamationmark",
                         description: Text(error)
                     )
+                    .transition(.opacity)
 
                 } else if viewModel.cities.isEmpty {
                     ContentUnavailableView(
@@ -33,10 +38,10 @@ struct CitySearchView: View {
                         systemImage: "magnifyingglass",
                         description: Text("Search for a city to view its weather.")
                     )
+                    .transition(.opacity)
 
                 } else {
                     List(viewModel.cities) { city in
-
                         HStack(spacing: 12) {
 
                             Button {
@@ -74,6 +79,9 @@ struct CitySearchView: View {
                                 )
                                 .foregroundStyle(.yellow)
                                 .font(.title3)
+                                // Bounce when the saved state changes.
+                                .symbolEffect(.bounce, value: isFavorite(city))
+                                .symbolEffectsRemoved(reduceMotion)
                             }
                             .buttonStyle(.borderless)
                             .accessibilityLabel(
@@ -83,8 +91,14 @@ struct CitySearchView: View {
                             )
                         }
                     }
+                    .transition(.opacity)
                 }
             }
+            // Fade between loading and the search result.
+            .animation(
+                reduceMotion ? nil : .easeInOut(duration: 0.25),
+                value: viewModel.isLoading
+            )
             .navigationTitle("City Search")
             .searchable(
                 text: $viewModel.searchText,

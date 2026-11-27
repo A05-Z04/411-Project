@@ -7,6 +7,7 @@ struct FavoritesView: View {
     let onSelectCity: (FavoriteCity) -> Void
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Query(sort: \FavoriteCity.name)
     private var favoriteCities: [FavoriteCity]
@@ -22,6 +23,8 @@ struct FavoritesView: View {
                             "Search for a city and tap the star to save it here."
                         )
                     )
+                    .transition(.opacity)
+
                 } else {
                     List {
                         ForEach(favoriteCities) { city in
@@ -52,8 +55,14 @@ struct FavoritesView: View {
                         }
                         .onDelete(perform: deleteFavorites)
                     }
+                    .transition(.opacity)
                 }
             }
+            // Animate saved rows and the empty message when the list changes.
+            .animation(
+                reduceMotion ? nil : .easeInOut(duration: 0.25),
+                value: favoriteCities.map(\.cityID)
+            )
             .navigationTitle("Favorites")
         }
     }
