@@ -3,6 +3,9 @@ import SwiftData
 
 struct FavoritesView: View {
 
+    let selectedCityID: Int?
+    let onSelectCity: (FavoriteCity) -> Void
+
     @Environment(\.modelContext) private var modelContext
 
     @Query(sort: \FavoriteCity.name)
@@ -22,22 +25,30 @@ struct FavoritesView: View {
                 } else {
                     List {
                         ForEach(favoriteCities) { city in
-                            NavigationLink {
-                                ForecastView(
-                                    cityName: city.name,
-                                    latitude: city.latitude,
-                                    longitude: city.longitude
-                                )
+                            Button {
+                                onSelectCity(city)
                             } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(city.name)
-                                        .font(.headline)
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(city.name)
+                                            .font(.headline)
 
-                                    Text(city.country)
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
+                                        Text(city.country)
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                    }
+
+                                    Spacer()
+
+                                    if selectedCityID == city.cityID {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(Color.accentColor)
+                                            .accessibilityLabel("Selected city")
+                                    }
                                 }
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                         }
                         .onDelete(perform: deleteFavorites)
                     }
@@ -61,7 +72,7 @@ struct FavoritesView: View {
 }
 
 #Preview {
-    FavoritesView()
+    FavoritesView(selectedCityID: nil) { _ in }
         .modelContainer(
             for: FavoriteCity.self,
             inMemory: true

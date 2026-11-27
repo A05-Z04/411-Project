@@ -1,4 +1,3 @@
-
 import SwiftUI
 import SwiftData
 
@@ -13,9 +12,17 @@ struct ContentView: View {
 
     @State private var selectedTab: Tab = .home
 
-    private let cityName = "Fullerton"
-    private let latitude = 33.87
-    private let longitude = -117.92
+    // Browsing another city shouldn't change Home.
+    @State private var homeCity: City?
+    @State private var forecastCity: City?
+
+    // Wait for the user's choice before changing cities.
+    @State private var pendingCity: City?
+    @State private var showCityOptions = false
+
+    private var cityName: String { homeCity?.name ?? "Fullerton" }
+    private var latitude: Double { homeCity?.latitude ?? 33.87 }
+    private var longitude: Double { homeCity?.longitude ?? -117.92 }
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -26,8 +33,11 @@ struct ContentView: View {
                 latitude: latitude,
                 longitude: longitude
             ) {
+                // This shortcut always shows the Home city's forecast.
+                forecastCity = homeCity
                 selectedTab = .forecast
             }
+            .id("home-\(homeCity?.id ?? 0)")
             .tabItem {
                 Label("Home", systemImage: "house.fill")
             }
@@ -35,29 +45,73 @@ struct ContentView: View {
 
             // Forecast
             ForecastView(
-                cityName: cityName,
-                latitude: latitude,
-                longitude: longitude
+                cityName: forecastCity?.name ?? "Fullerton",
+                latitude: forecastCity?.latitude ?? 33.87,
+                longitude: forecastCity?.longitude ?? -117.92
             )
+            // Reload weather when the forecast city changes.
+            .id("forecast-\(forecastCity?.id ?? 0)")
             .tabItem {
                 Label("Forecast", systemImage: "cloud.sun.fill")
             }
             .tag(Tab.forecast)
 
             // City Search - Adrian
-            CitySearchView()
-                .tabItem {
-                    Label("Search", systemImage: "magnifyingglass")
-                }
-                .tag(Tab.search)
+            CitySearchView(
+                selectedCityID: forecastCity?.id,
+                onSelectCity: selectCity
+            )
+            .tabItem {
+                Label("Search", systemImage: "magnifyingglass")
+            }
+            .tag(Tab.search)
 
             // Favorite Cities - Adrian
-            FavoritesView()
-                .tabItem {
-                    Label("Favorites", systemImage: "star.fill")
-                }
-                .tag(Tab.favorites)
+            FavoritesView(selectedCityID: forecastCity?.id) { favorite in
+                // Use the saved city's details for the same selection flow.
+                selectCity(City(
+                    id: favorite.cityID,
+                    name: favorite.name,
+                    latitude: favorite.latitude,
+                    longitude: favorite.longitude,
+                    country: favorite.country,
+                    admin1: favorite.admin1
+                ))
+            }
+            .tabItem {
+                Label("Favorites", systemImage: "star.fill")
+            }
+            .tag(Tab.favorites)
         }
+        .confirmationDialog(
+            "Use \(pendingCity?.name ?? "this city")?",
+            isPresented: $showCityOptions,
+            titleVisibility: .visible
+        ) {
+            if let city = pendingCity {
+                Button("View Weather Only") {
+                    forecastCity = city
+                    selectedTab = .forecast
+                }
+
+                Button("Set as Home City") {
+                    homeCity = city
+                    forecastCity = city
+                    selectedTab = .home
+                }
+            }
+
+            Button("Cancel", role: .cancel) {
+                pendingCity = nil
+            }
+        } message: {
+            Text("View this city's forecast or use it for your Home screen.")
+        }
+    }
+
+    private func selectCity(_ city: City) {
+        pendingCity = city
+        showCityOptions = true
     }
 }
 

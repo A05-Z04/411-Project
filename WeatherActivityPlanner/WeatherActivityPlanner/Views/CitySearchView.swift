@@ -3,6 +3,9 @@ import SwiftData
 
 struct CitySearchView: View {
 
+    let selectedCityID: Int?
+    let onSelectCity: (City) -> Void
+
     @StateObject private var viewModel = CitySearchViewModel()
 
     @Environment(\.modelContext) private var modelContext
@@ -36,23 +39,30 @@ struct CitySearchView: View {
 
                         HStack(spacing: 12) {
 
-                            NavigationLink {
-                                ForecastView(
-                                    cityName: city.name,
-                                    latitude: city.latitude,
-                                    longitude: city.longitude
-                                )
+                            Button {
+                                onSelectCity(city)
                             } label: {
-                                VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(city.name)
+                                            .font(.headline)
 
-                                    Text(city.name)
-                                        .font(.headline)
+                                        Text(city.displayName)
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                    }
 
-                                    Text(city.displayName)
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
+                                    Spacer()
+
+                                    if selectedCityID == city.id {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(Color.accentColor)
+                                            .accessibilityLabel("Selected city")
+                                    }
                                 }
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
 
                             Button {
                                 toggleFavorite(city)
@@ -117,7 +127,7 @@ struct CitySearchView: View {
 }
 
 #Preview {
-    CitySearchView()
+    CitySearchView(selectedCityID: nil) { _ in }
         .modelContainer(
             for: FavoriteCity.self,
             inMemory: true
