@@ -16,53 +16,60 @@ struct ForecastView: View {
     var longitude: Double = -117.92
 
     var body: some View {
-
         NavigationStack {
-            Group {
-                if viewModel.isLoading {
-                    ProgressView("Loading weather...")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ZStack {
+                WeatherBackground(
+                    weatherCode: viewModel.weather?.current.weather_code
+                )
 
-                } else if let weather = viewModel.weather {
-                    forecastContent(weather)
+                Group {
+                    if viewModel.isLoading {
+                        ProgressView("Loading weather...")
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                } else if let error = viewModel.errorMessage {
-                    VStack(spacing: 16) {
-                        Image(systemName: "cloud.slash")
-                            .font(.largeTitle)
+                    } else if let weather = viewModel.weather {
+                        forecastContent(weather)
 
-                        Text("Weather Unavailable")
-                            .font(.title2)
-                            .bold()
+                    } else if let error = viewModel.errorMessage {
+                        VStack(spacing: 16) {
+                            Image(systemName: "cloud.slash")
+                                .font(.largeTitle)
 
-                        Text(error)
-                            .multilineTextAlignment(.center)
+                            Text("Weather Unavailable")
+                                .font(.title2)
+                                .bold()
 
-                        Button("Try Again") {
-                            Task {
-                                await loadWeather()
+                            Text(error)
+                                .multilineTextAlignment(.center)
+
+                            Button("Try Again") {
+                                Task {
+                                    await loadWeather()
+                                }
                             }
+                            .buttonStyle(.borderedProminent)
                         }
-                        .buttonStyle(.borderedProminent)
-                    }
-                    .padding()
+                        .padding()
 
-                } else {
-                    VStack(spacing: 12) {
-                        Text("Weather Forecast")
-                            .font(.title2)
+                    } else {
+                        VStack(spacing: 12) {
+                            Text("Weather Forecast")
+                                .font(.title2)
 
-                        Button("Load Weather") {
-                            Task {
-                                await loadWeather()
+                            Button("Load Weather") {
+                                Task {
+                                    await loadWeather()
+                                }
                             }
+                            .buttonStyle(.borderedProminent)
                         }
-                        .buttonStyle(.borderedProminent)
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle("Forecast")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
         }
         .task {
             await loadWeather()
@@ -71,34 +78,45 @@ struct ForecastView: View {
 
     func forecastContent(_ weather: WeatherResponse) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 24) {
 
-                VStack(alignment: .center, spacing: 10) {
+                VStack(spacing: 12) {
                     Text(cityName)
-                        .font(.title2)
-                        .fontWeight(.medium)
+                        .font(.largeTitle)
+                        .bold()
+
+                    Text("Current conditions")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
 
                     Image(systemName: WeatherCondition.icon(for: weather.current.weather_code))
-                        .font(.system(size: 55))
-                        .foregroundStyle(.orange)
+                        .symbolRenderingMode(.multicolor)
+                        .font(.system(size: 64))
+                        .accessibilityHidden(true)
 
-                    Text("\(Int(weather.current.temperature_2m.rounded()))°")
-                        .font(.system(size: 72, weight: .light))
+                    Text("\(Int(weather.current.temperature_2m.rounded()))°F")
+                        .font(.system(size: 72, weight: .light, design: .rounded))
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
 
                     Text(WeatherCondition.description(for: weather.current.weather_code))
                         .font(.title3)
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 25)
+                .padding(24)
+                .background(.regularMaterial)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
 
-                Text("7-Day Forecast")
-                    .font(.title2)
-                    .bold()
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("7-Day Forecast", systemImage: "calendar")
+                        .font(.title2)
+                        .bold()
 
-                Text("Tap a day for details.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    Text("Tap a day for details.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
 
                 VStack(spacing: 0) {
                     ForEach(weather.daily.time.indices, id: \.self) { index in
@@ -114,15 +132,16 @@ struct ForecastView: View {
                                 rainChance: weather.daily.precipitation_probability_max[index]
                             )
                         } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: 10) {
                                 Text(formattedDate(weather.daily.time[index]))
                                     .font(.subheadline)
 
                                 Spacer()
 
                                 Image(systemName: WeatherCondition.icon(for: weather.daily.weather_code[index]))
-                                    .foregroundStyle(.orange)
+                                    .symbolRenderingMode(.multicolor)
                                     .frame(width: 30)
+                                    .accessibilityHidden(true)
 
                                 Text("\(weather.daily.precipitation_probability_max[index])%")
                                     .foregroundStyle(.blue)
@@ -136,7 +155,7 @@ struct ForecastView: View {
                             }
                             // Make the entire row tappable.
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
+                            .padding(.vertical, 16)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -146,9 +165,9 @@ struct ForecastView: View {
                         }
                     }
                 }
-                .padding()
-                .background(.gray.opacity(0.1))
-                .cornerRadius(12)
+                .padding(.horizontal, 16)
+                .background(.regularMaterial)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
             }
             .padding()
         }
