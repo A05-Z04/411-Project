@@ -14,35 +14,61 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    Text(cityName)
-                        .font(.title)
-                        .bold()
-                        .accessibilityAddTraits(.isHeader)
+            ZStack {
+                // Match the background to the current conditions.
+                WeatherBackground(
+                    weatherCode: viewModel.weather?.current.weather_code
+                )
 
-                    weatherSection
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Your home city")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
 
-                    Button("View 7-Day Forecast") {
-                        showForecast()
+                            Text(cityName)
+                                .font(.largeTitle)
+                                .bold()
+                                .accessibilityAddTraits(.isHeader)
+                        }
+
+                        weatherSection
+
+                        Button {
+                            showForecast()
+                        } label: {
+                            HStack {
+                                Label(
+                                    "View 7-Day Forecast",
+                                    systemImage: "calendar"
+                                )
+
+                                Spacer()
+
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote)
+                                    .bold()
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .accessibilityHint("Switches to the Forecast tab.")
+
+                        activitiesSection
                     }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityHint("Switches to the Forecast tab.")
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Upcoming Activities")
-                            .font(.title2)
-                            .bold()
-                            .accessibilityAddTraits(.isHeader)
-
-                        Text("No activities planned yet. Your saved activities will appear here.")
-                            .foregroundStyle(.secondary)
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
+                .refreshable {
+                    await loadWeather()
+                }
             }
             .navigationTitle("Home")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -56,9 +82,6 @@ struct HomeView: View {
                     .disabled(viewModel.isLoading)
                 }
             }
-            .refreshable {
-                await loadWeather()
-            }
             .task {
                 if viewModel.weather == nil {
                     await loadWeather()
@@ -70,13 +93,16 @@ struct HomeView: View {
     private var weatherSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let weather = viewModel.weather {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
                     weatherCard(weather)
 
                     if let lastUpdated {
-                        Text("Updated \(lastUpdated.formatted(date: .omitted, time: .shortened))")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        Label(
+                            "Updated \(lastUpdated.formatted(date: .omitted, time: .shortened))",
+                            systemImage: "clock"
+                        )
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     }
                 }
                 .opacity(reduceMotion || showWeatherCard ? 1 : 0)
@@ -95,8 +121,12 @@ struct HomeView: View {
             }
 
             if let error = viewModel.errorMessage {
-                Text(viewModel.weather == nil ? error : "Couldn't refresh. Showing the last weather loaded.")
-                    .foregroundStyle(.secondary)
+                Text(
+                    viewModel.weather == nil
+                        ? error
+                        : "Couldn't refresh. Showing the last weather loaded."
+                )
+                .foregroundStyle(.secondary)
 
                 Button("Try Again") {
                     Task {
@@ -104,53 +134,87 @@ struct HomeView: View {
                     }
                 }
                 .disabled(viewModel.isLoading)
+
             } else if viewModel.weather == nil {
                 ProgressView("Loading weather...")
                     .frame(maxWidth: .infinity)
+                    .padding()
             }
         }
     }
 
     private func weatherCard(_ weather: WeatherResponse) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 20) {
             Text("Current conditions")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
-            HStack(spacing: 12) {
-                Image(systemName: WeatherCondition.icon(for: weather.current.weather_code))
-                    .font(.largeTitle)
-                    .foregroundStyle(.orange)
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading) {
+            HStack(spacing: 20) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("\(Int(weather.current.temperature_2m.rounded()))°F")
-                        .font(.largeTitle)
-                        .bold()
+                        .font(.system(size: 56, weight: .semibold, design: .rounded))
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
 
                     Text(WeatherCondition.description(for: weather.current.weather_code))
+                        .font(.title3)
                         .foregroundStyle(.secondary)
                 }
+
+                Spacer()
+
+                Image(systemName: WeatherCondition.icon(for: weather.current.weather_code))
+                    .symbolRenderingMode(.multicolor)
+                    .font(.system(size: 48))
+                    .accessibilityHidden(true)
             }
 
             Divider()
 
-            if let high = weather.daily.temperature_2m_max.first {
-                LabeledContent("Today's high", value: "\(Int(high.rounded()))°F")
-            }
+            VStack(spacing: 14) {
+                if let high = weather.daily.temperature_2m_max.first {
+                    LabeledContent(
+                        "Today's high",
+                        value: "\(Int(high.rounded()))°F"
+                    )
+                }
 
-            if let low = weather.daily.temperature_2m_min.first {
-                LabeledContent("Today's low", value: "\(Int(low.rounded()))°F")
-            }
+                if let low = weather.daily.temperature_2m_min.first {
+                    LabeledContent(
+                        "Today's low",
+                        value: "\(Int(low.rounded()))°F"
+                    )
+                }
 
-            if let rainChance = weather.daily.precipitation_probability_max.first {
-                LabeledContent("Rain chance today", value: "\(rainChance)%")
+                if let rainChance = weather.daily.precipitation_probability_max.first {
+                    LabeledContent(
+                        "Rain chance today",
+                        value: "\(rainChance)%"
+                    )
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
+        .padding(24)
+        // Material keeps the text readable over the weather colors.
         .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .clipShape(RoundedRectangle(cornerRadius: 24))
+    }
+
+    private var activitiesSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Label("Upcoming Activities", systemImage: "calendar.badge.clock")
+                .font(.title2)
+                .bold()
+                .accessibilityAddTraits(.isHeader)
+
+            Text("No activities planned yet. Your saved activities will appear here.")
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(24)
+        .background(.regularMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 24))
     }
 
     private func loadWeather() async {
