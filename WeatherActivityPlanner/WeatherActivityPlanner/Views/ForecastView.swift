@@ -16,6 +16,7 @@ struct ForecastView: View {
     var longitude: Double = -117.92
 
     var body: some View {
+
         NavigationStack {
             Group {
                 if viewModel.isLoading {
@@ -95,30 +96,50 @@ struct ForecastView: View {
                     .font(.title2)
                     .bold()
 
+                Text("Tap a day for details.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+
                 VStack(spacing: 0) {
                     ForEach(weather.daily.time.indices, id: \.self) { index in
 
-                        HStack(spacing: 12) {
-                            Text(formattedDate(weather.daily.time[index]))
-                                .font(.subheadline)
+                        // Pass this day's weather to the detail screen.
+                        NavigationLink {
+                            ForecastDayDetailView(
+                                cityName: cityName,
+                                date: formattedDate(weather.daily.time[index]),
+                                weatherCode: weather.daily.weather_code[index],
+                                high: weather.daily.temperature_2m_max[index],
+                                low: weather.daily.temperature_2m_min[index],
+                                rainChance: weather.daily.precipitation_probability_max[index]
+                            )
+                        } label: {
+                            HStack(spacing: 12) {
+                                Text(formattedDate(weather.daily.time[index]))
+                                    .font(.subheadline)
 
-                            Spacer()
+                                Spacer()
 
-                            Image(systemName: WeatherCondition.icon(for: weather.daily.weather_code[index]))
-                                .foregroundStyle(.orange)
-                                .frame(width: 30)
+                                Image(systemName: WeatherCondition.icon(for: weather.daily.weather_code[index]))
+                                    .foregroundStyle(.orange)
+                                    .frame(width: 30)
 
-                            Text("\(weather.daily.precipitation_probability_max[index])%")
-                                .foregroundStyle(.blue)
-                                .frame(width: 45)
+                                Text("\(weather.daily.precipitation_probability_max[index])%")
+                                    .foregroundStyle(.blue)
+                                    .frame(width: 45)
 
-                            Text("\(Int(weather.daily.temperature_2m_max[index].rounded()))°")
-                                .fontWeight(.semibold)
+                                Text("\(Int(weather.daily.temperature_2m_max[index].rounded()))°")
+                                    .fontWeight(.semibold)
 
-                            Text("\(Int(weather.daily.temperature_2m_min[index].rounded()))°")
-                                .foregroundStyle(.secondary)
+                                Text("\(Int(weather.daily.temperature_2m_min[index].rounded()))°")
+                                    .foregroundStyle(.secondary)
+                            }
+                            // Make the entire row tappable.
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .contentShape(Rectangle())
                         }
-                        .padding(.vertical, 14)
+                        .buttonStyle(.plain)
 
                         if index < weather.daily.time.count - 1 {
                             Divider()
@@ -132,7 +153,7 @@ struct ForecastView: View {
             .padding()
         }
     }
-    
+
     func formattedDate(_ dateString: String) -> String {
         let inputFormatter = DateFormatter()
         inputFormatter.dateFormat = "yyyy-MM-dd"
@@ -146,6 +167,7 @@ struct ForecastView: View {
 
         return outputFormatter.string(from: date)
     }
+
     func loadWeather() async {
         await viewModel.loadWeather(
             latitude: latitude,
