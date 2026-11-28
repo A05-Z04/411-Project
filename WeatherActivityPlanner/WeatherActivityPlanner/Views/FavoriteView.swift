@@ -14,56 +14,83 @@ struct FavoritesView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if favoriteCities.isEmpty {
-                    ContentUnavailableView(
-                        "No Favorite Cities",
-                        systemImage: "star",
-                        description: Text(
-                            "Search for a city and tap the star to save it here."
+            ZStack {
+                // Keep the page neutral so each city's colors stand out.
+                WeatherBackground(weatherCode: nil)
+
+                Group {
+                    if favoriteCities.isEmpty {
+                        ContentUnavailableView(
+                            "Your Places Start Here",
+                            systemImage: "globe.europe.africa.fill",
+                            description: Text(
+                                "Save cities from Search to keep their weather together here."
+                            )
                         )
-                    )
-                    .transition(.opacity)
+                        .transition(.opacity)
 
-                } else {
-                    List {
-                        ForEach(favoriteCities) { city in
-                            Button {
-                                onSelectCity(city)
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(city.name)
-                                            .font(.headline)
-
-                                        Text(city.country)
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
+                    } else {
+                        List {
+                            Section {
+                                ForEach(favoriteCities) { city in
+                                    Button {
+                                        onSelectCity(city)
+                                    } label: {
+                                        FavoriteCityCard(
+                                            city: city,
+                                            isSelected: selectedCityID == city.cityID
+                                        )
                                     }
-
-                                    Spacer()
-
-                                    if selectedCityID == city.cityID {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .foregroundStyle(Color.accentColor)
-                                            .accessibilityLabel("Selected city")
-                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityHint(
+                                        "Choose whether to view weather or set this as your Home city."
+                                    )
+                                    .listRowBackground(Color.clear)
+                                    .listRowSeparator(.hidden)
+                                    .listRowInsets(
+                                        EdgeInsets(
+                                            top: 8,
+                                            leading: 16,
+                                            bottom: 8,
+                                            trailing: 16
+                                        )
+                                    )
                                 }
-                                .contentShape(Rectangle())
+                                .onDelete(perform: deleteFavorites)
+
+                            } header: {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("Your weather, everywhere.")
+                                        .font(.title2)
+                                        .bold()
+                                        .foregroundStyle(.primary)
+
+                                    Text(
+                                        favoriteCities.count == 1
+                                            ? "1 saved city · Swipe left to remove"
+                                            : "\(favoriteCities.count) saved cities · Swipe left to remove"
+                                    )
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                }
+                                .textCase(nil)
+                                .padding(.vertical, 12)
                             }
-                            .buttonStyle(.plain)
                         }
-                        .onDelete(perform: deleteFavorites)
+                        .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
+                        .transition(.opacity)
                     }
-                    .transition(.opacity)
                 }
+                // Animate saved rows and the empty message when the list changes.
+                .animation(
+                    reduceMotion ? nil : .easeInOut(duration: 0.25),
+                    value: favoriteCities.map(\.cityID)
+                )
             }
-            // Animate saved rows and the empty message when the list changes.
-            .animation(
-                reduceMotion ? nil : .easeInOut(duration: 0.25),
-                value: favoriteCities.map(\.cityID)
-            )
             .navigationTitle("Favorites")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
         }
     }
 
