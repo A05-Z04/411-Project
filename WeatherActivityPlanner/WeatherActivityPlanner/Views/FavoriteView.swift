@@ -12,6 +12,9 @@ struct FavoritesView: View {
     @Query(sort: \FavoriteCity.name)
     private var favoriteCities: [FavoriteCity]
 
+    @State private var cityToRemove: FavoriteCity?
+    @State private var showRemoveConfirmation = false
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -33,17 +36,16 @@ struct FavoritesView: View {
                         List {
                             Section {
                                 ForEach(favoriteCities) { city in
-                                    Button {
-                                        onSelectCity(city)
-                                    } label: {
-                                        FavoriteCityCard(
-                                            city: city,
-                                            isSelected: selectedCityID == city.cityID
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityHint(
-                                        "Choose whether to view weather or set this as your Home city."
+                                    FavoriteCityCard(
+                                        city: city,
+                                        isSelected: selectedCityID == city.cityID,
+                                        onSelect: {
+                                            onSelectCity(city)
+                                        },
+                                        onRemove: {
+                                            cityToRemove = city
+                                            showRemoveConfirmation = true
+                                        }
                                     )
                                     .listRowBackground(Color.clear)
                                     .listRowSeparator(.hidden)
@@ -67,8 +69,8 @@ struct FavoritesView: View {
 
                                     Text(
                                         favoriteCities.count == 1
-                                            ? "1 saved city · Swipe left to remove"
-                                            : "\(favoriteCities.count) saved cities · Swipe left to remove"
+                                            ? "1 saved city"
+                                            : "\(favoriteCities.count) saved cities"
                                     )
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
@@ -82,7 +84,7 @@ struct FavoritesView: View {
                         .transition(.opacity)
                     }
                 }
-                // Animate saved rows and the empty message when the list changes.
+                // Animate saved rows and the empty message.
                 .animation(
                     reduceMotion ? nil : .easeInOut(duration: 0.25),
                     value: favoriteCities.map(\.cityID)
@@ -91,18 +93,43 @@ struct FavoritesView: View {
             .navigationTitle("Favorites")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
+            .alert(
+                "Remove favorite?",
+                isPresented: $showRemoveConfirmation
+            ) {
+                Button("Remove", role: .destructive) {
+                    if let city = cityToRemove {
+                        modelContext.delete(city)
+                        saveChanges()
+                    }
+                    cityToRemove = nil
+                }
+
+                Button("Cancel", role: .cancel) {
+                    cityToRemove = nil
+                }
+            } message: {
+                Text("Remove \(cityToRemove?.name ?? "this city") from Favorites?")
+            }
         }
     }
 
     private func deleteFavorites(at offsets: IndexSet) {
-        for index in offsets {
-            modelContext.delete(favoriteCities[index])
+        // Collect the cities before changing the saved list.
+        let citiesToDelete = offsets.map { favoriteCities[$0] }
+
+        for city in citiesToDelete {
+            modelContext.delete(city)
         }
 
+        saveChanges()
+    }
+
+    private func saveChanges() {
         do {
             try modelContext.save()
         } catch {
-            print("Failed to delete favorite: \(error)")
+            print("Failed to save favorites: \(error)")
         }
     }
 }

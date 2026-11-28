@@ -10,10 +10,13 @@ import Foundation
 struct WeatherResponse: Codable {
     let latitude: Double
     let longitude: Double
+
+    // Used to display the city's local time.
+    let timezone: String?
+
     let current: CurrentWeather
     let daily: DailyWeather
 }
-
 struct CurrentWeather: Codable {
     let temperature_2m: Double
     let weather_code: Int
