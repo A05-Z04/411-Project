@@ -10,8 +10,16 @@ import Foundation
 struct WeatherResponse: Codable {
     let latitude: Double
     let longitude: Double
+
+    // Used for local clocks and forecast times.
+    let timezone: String?
+    let utc_offset_seconds: Int?
+
     let current: CurrentWeather
     let daily: DailyWeather
+
+    // Older responses without hourly data can still decode.
+    let hourly: HourlyWeather?
 }
 
 struct CurrentWeather: Codable {
@@ -27,3 +35,12 @@ struct DailyWeather: Codable {
     let precipitation_probability_max: [Int]
 }
 
+struct HourlyWeather: Codable {
+    let time: [String]
+
+    // Individual hours may have missing values.
+    let temperature_2m: [Double?]
+    let weather_code: [Int?]
+    let precipitation_probability: [Int?]
+    let is_day: [Int?]
+}
