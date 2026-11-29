@@ -10,14 +10,17 @@ struct ForecastDayDetailView: View {
     let rainChance: Int
 
     var body: some View {
+
         ZStack {
-            // Use the selected day's conditions for its background.
+
             WeatherBackground(weatherCode: weatherCode)
 
             ScrollView {
+
                 VStack(alignment: .leading, spacing: 24) {
 
                     VStack(alignment: .leading, spacing: 6) {
+
                         Text(cityName)
                             .font(.largeTitle)
                             .bold()
@@ -27,8 +30,8 @@ struct ForecastDayDetailView: View {
                             .foregroundStyle(.secondary)
                     }
 
-                    // Show the condition for the selected day.
                     VStack(spacing: 16) {
+
                         Text("Daily forecast")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
@@ -48,6 +51,7 @@ struct ForecastDayDetailView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 24))
 
                     VStack(spacing: 18) {
+
                         LabeledContent(
                             "High",
                             value: "\(Int(high.rounded()))°F"
@@ -71,7 +75,26 @@ struct ForecastDayDetailView: View {
                     .background(.regularMaterial)
                     .clipShape(RoundedRectangle(cornerRadius: 24))
 
-                    // This is the daily forecast, not current conditions.
+                    VStack(alignment: .leading, spacing: 12) {
+
+                        Label("Activity Recommendation", systemImage: "lightbulb.fill")
+                            .font(.headline)
+
+                        Text(
+                            ActivityWeatherRecommendation.dailyRecommendation(
+                                weatherCode: weatherCode,
+                                highTemperature: high,
+                                lowTemperature: low,
+                                rainChance: rainChance
+                            )
+                        )
+                        .font(.body)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(24)
+                    .background(.regularMaterial)
+                    .clipShape(RoundedRectangle(cornerRadius: 24))
+
                     Text("Forecast for this day. Conditions may change as the date gets closer.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -87,7 +110,9 @@ struct ForecastDayDetailView: View {
 }
 
 #Preview {
+
     NavigationStack {
+
         ForecastDayDetailView(
             cityName: "Fullerton",
             date: "Fri, Nov 27",
