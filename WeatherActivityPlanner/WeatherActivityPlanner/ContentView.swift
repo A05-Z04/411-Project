@@ -1,6 +1,8 @@
+
 import SwiftUI
 import SwiftData
 import Foundation
+import CoreLocation
 
 struct ContentView: View {
 
@@ -15,20 +17,51 @@ struct ContentView: View {
 
     @State private var selectedTab: Tab = .home
 
-    // Browsing another city shouldn't change Home.
     @State private var homeCity: City?
     @State private var forecastCity: City?
 
-    // Wait for the user's choice before changing cities.
     @State private var pendingCity: City?
     @State private var showCityOptions = false
 
-    private var cityName: String { homeCity?.name ?? "Fullerton" }
-    private var latitude: Double { homeCity?.latitude ?? 33.87 }
-    private var longitude: Double { homeCity?.longitude ?? -117.92 }
+    // Location detection
+    @StateObject private var locationManager = LocationManager()
+    @State private var useCurrentLocation = false
+
+    private var cityName: String {
+        homeCity?.name ?? "Fullerton"
+    }
+
+    private var latitude: Double {
+        homeCity?.latitude ?? 33.87
+    }
+
+    private var longitude: Double {
+        homeCity?.longitude ?? -117.92
+    }
+
+    // Forecast location
+    private var forecastName: String {
+        if useCurrentLocation {
+            return locationManager.cityName
+        }
+        return forecastCity?.name ?? "Fullerton"
+    }
+    
+    private var forecastLatitude: Double {
+        if useCurrentLocation, let location = locationManager.location {
+            return location.coordinate.latitude
+        }
+        return forecastCity?.latitude ?? 33.87
+    }
+
+    private var forecastLongitude: Double {
+        if useCurrentLocation, let location = locationManager.location {
+            return location.coordinate.longitude
+        }
+        return forecastCity?.longitude ?? -117.92
+    }
 
     init() {
-        // Restore Home before either weather screen loads.
         let savedCity = Self.loadHomeCity()
         _homeCity = State(initialValue: savedCity)
         _forecastCity = State(initialValue: savedCity)
@@ -37,14 +70,14 @@ struct ContentView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
 
-            // Home - Teammate's updated HomeView
+            // Home
             HomeView(
                 cityName: cityName,
                 latitude: latitude,
                 longitude: longitude
             ) {
-                // This shortcut always shows the Home city's forecast.
                 forecastCity = homeCity
+                useCurrentLocation = false
                 selectedTab = .forecast
             }
             .id("home-\(homeCity?.id ?? 0)")
@@ -55,18 +88,21 @@ struct ContentView: View {
 
             // Forecast
             ForecastView(
-                cityName: forecastCity?.name ?? "Fullerton",
-                latitude: forecastCity?.latitude ?? 33.87,
-                longitude: forecastCity?.longitude ?? -117.92
+                cityName: forecastName,
+                latitude: forecastLatitude,
+                longitude: forecastLongitude
             )
-            // Reload weather when the forecast city changes.
-            .id("forecast-\(forecastCity?.id ?? 0)")
+            .id(
+                useCurrentLocation
+                ? "location-\(forecastLatitude)-\(forecastLongitude)"
+                : "forecast-\(forecastCity?.id ?? 0)"
+            )
             .tabItem {
                 Label("Forecast", systemImage: "cloud.sun.fill")
             }
             .tag(Tab.forecast)
 
-            // City Search - Adrian
+            // City Search
             CitySearchView(
                 selectedCityID: forecastCity?.id,
                 onSelectCity: selectCity
@@ -76,9 +112,8 @@ struct ContentView: View {
             }
             .tag(Tab.search)
 
-            // Favorite Cities - Adrian
+            // Favorite Cities
             FavoritesView(selectedCityID: forecastCity?.id) { favorite in
-                // Use the saved city's details for the same selection flow.
                 selectCity(City(
                     id: favorite.cityID,
                     name: favorite.name,
@@ -93,14 +128,49 @@ struct ContentView: View {
             }
             .tag(Tab.favorites)
         }
+
+        // Show the location button on weather screens
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if selectedTab == .home || selectedTab == .forecast {
+                VStack(spacing: 5) {
+
+                    Button {
+                        locationManager.useMyLocation()
+                    } label: {
+                        Label("Use My Location", systemImage: "location.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    if !locationManager.errorMessage.isEmpty {
+                        Text(locationManager.errorMessage)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(10)
+                .background(.ultraThinMaterial)
+            }
+        }
+
+        // Update the forecast after location is found
+        .onReceive(locationManager.$location) { location in
+            guard location != nil else { return }
+
+            useCurrentLocation = true
+            selectedTab = .forecast
+        }
+
         .confirmationDialog(
             "Use \(pendingCity?.name ?? "this city")?",
             isPresented: $showCityOptions,
             titleVisibility: .visible
         ) {
             if let city = pendingCity {
+
                 Button("View Weather Only") {
                     forecastCity = city
+                    useCurrentLocation = false
                     selectedTab = .forecast
                 }
 
@@ -125,9 +195,10 @@ struct ContentView: View {
     private func setHomeCity(_ city: City) {
         homeCity = city
         forecastCity = city
+        useCurrentLocation = false
         selectedTab = .home
 
-        // Only save cities chosen as Home.
+        // Save the selected Home city
         do {
             let data = try JSONEncoder().encode(city)
             UserDefaults.standard.set(data, forKey: Self.homeCityKey)
@@ -144,7 +215,6 @@ struct ContentView: View {
         do {
             return try JSONDecoder().decode(City.self, from: data)
         } catch {
-            // Fall back to Fullerton if the saved city can't be read.
             print("Failed to load Home city: \(error)")
             return nil
         }
