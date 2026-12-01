@@ -2,15 +2,21 @@ import Foundation
 import SwiftUI
 
 struct HomeView: View {
+    @AppStorage("weatherPlanner.temperatureUnit") private var temperatureUnit = "F"
+    @AppStorage("weatherPlanner.autoRefresh") private var autoRefresh = false
     let cityName: String
     let latitude: Double
     let longitude: Double
+    let isLocating: Bool
+    let onUseLocation: () -> Void
     let showForecast: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var viewModel = ForecastViewModel()
     @State private var lastUpdated: Date?
     @State private var showWeatherCard = false
+    @State private var isVisible = false
 
     var body: some View {
         NavigationStack {
@@ -27,10 +33,28 @@ struct HomeView: View {
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
 
-                            Text(cityName)
-                                .font(.largeTitle)
-                                .bold()
-                                .accessibilityAddTraits(.isHeader)
+                            HStack(alignment: .center, spacing: 8) {
+                                Text(cityName)
+                                    .font(.largeTitle)
+                                    .bold()
+                                    .accessibilityAddTraits(.isHeader)
+                                    .layoutPriority(1)
+
+                                Spacer(minLength: 0)
+
+                                Button(action: onUseLocation) {
+                                    if isLocating {
+                                        ProgressView()
+                                    } else {
+                                        Label("My Location", systemImage: "location.fill")
+                                    }
+                                }
+                                .font(.caption)
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(isLocating)
+                                .accessibilityLabel("Use My Location")
+                            }
                         }
 
                         weatherSection
@@ -63,7 +87,10 @@ struct HomeView: View {
                     .padding()
                 }
                 .refreshable {
-                    await loadWeather()
+                    // Use the same request pattern as the refresh button.
+                    await Task {
+                        await loadWeather()
+                    }.value
                 }
             }
             .navigationTitle("Home")
@@ -86,6 +113,12 @@ struct HomeView: View {
                 if viewModel.weather == nil {
                     await loadWeather()
                 }
+            }
+            .onAppear { isVisible = true }
+            .onDisappear { isVisible = false }
+            .task(id: autoRefresh && scenePhase == .active && isVisible) {
+                guard autoRefresh, scenePhase == .active, isVisible else { return }
+                await refreshAutomatically()
             }
         }
     }
@@ -151,7 +184,7 @@ struct HomeView: View {
 
             HStack(spacing: 20) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(Int(weather.current.temperature_2m.rounded()))°F")
+                    Text(TemperatureDisplay.text(weather.current.temperature_2m, unit: temperatureUnit))
                         .font(.system(size: 56, weight: .semibold, design: .rounded))
                         .minimumScaleFactor(0.6)
                         .lineLimit(1)
@@ -175,14 +208,14 @@ struct HomeView: View {
                 if let high = weather.daily.temperature_2m_max.first {
                     LabeledContent(
                         "Today's high",
-                        value: "\(Int(high.rounded()))°F"
+                        value: TemperatureDisplay.text(high, unit: temperatureUnit)
                     )
                 }
 
                 if let low = weather.daily.temperature_2m_min.first {
                     LabeledContent(
                         "Today's low",
-                        value: "\(Int(low.rounded()))°F"
+                        value: TemperatureDisplay.text(low, unit: temperatureUnit)
                     )
                 }
 
@@ -220,11 +253,32 @@ struct HomeView: View {
     private func loadWeather() async {
         guard !viewModel.isLoading else { return }
 
-        await viewModel.loadWeather(latitude: latitude, longitude: longitude)
+        let success = await viewModel.loadWeather(latitude: latitude, longitude: longitude)
 
-        // Only update the time after a successful load.
-        if viewModel.weather != nil && viewModel.errorMessage == nil {
+        if success {
             lastUpdated = .now
+        }
+    }
+
+    private func refreshAutomatically() async {
+        // Refresh stale weather when returning to Home.
+        if let lastUpdated, Date().timeIntervalSince(lastUpdated) >= 300 {
+            await loadWeather()
+        }
+
+        while !Task.isCancelled {
+            do {
+                try await Task.sleep(for: .seconds(300))
+            } catch {
+                return
+            }
+
+            guard !Task.isCancelled, autoRefresh,
+                  scenePhase == .active, isVisible else { return }
+
+            if lastUpdated.map({ Date().timeIntervalSince($0) >= 300 }) ?? true {
+                await loadWeather()
+            }
         }
     }
 }

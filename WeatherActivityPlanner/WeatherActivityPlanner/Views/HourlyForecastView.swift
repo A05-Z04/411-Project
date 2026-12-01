@@ -2,6 +2,7 @@ import SwiftUI
 import Foundation
 
 struct HourlyForecastView: View {
+    @AppStorage("weatherPlanner.temperatureUnit") private var temperatureUnit = "F"
 
     let hourly: HourlyWeather
     let timezone: String?
@@ -90,7 +91,7 @@ struct HourlyForecastView: View {
                 )
 
             if let temperature = hourly.temperature_2m[index] {
-                Text("\(Int(temperature.rounded()))°F")
+                Text(TemperatureDisplay.text(temperature, unit: temperatureUnit))
                     .font(.title3)
                     .bold()
             } else {

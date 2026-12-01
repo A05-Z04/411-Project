@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct ForecastView: View {
+    @AppStorage("weatherPlanner.temperatureUnit") private var temperatureUnit = "F"
 
     @StateObject private var viewModel = ForecastViewModel()
 
@@ -104,7 +105,7 @@ struct ForecastView: View {
                     .font(.system(size: 64))
                     .accessibilityHidden(true)
 
-                    Text("\(Int(weather.current.temperature_2m.rounded()))°F")
+                    Text(TemperatureDisplay.text(weather.current.temperature_2m, unit: temperatureUnit))
                         .font(
                             .system(
                                 size: 72,
@@ -185,12 +186,12 @@ struct ForecastView: View {
                                 .frame(width: 45)
 
                                 Text(
-                                    "\(Int(weather.daily.temperature_2m_max[index].rounded()))°"
+                                    TemperatureDisplay.text(weather.daily.temperature_2m_max[index], unit: temperatureUnit)
                                 )
                                 .fontWeight(.semibold)
 
                                 Text(
-                                    "\(Int(weather.daily.temperature_2m_min[index].rounded()))°"
+                                    TemperatureDisplay.text(weather.daily.temperature_2m_min[index], unit: temperatureUnit)
                                 )
                                 .foregroundStyle(.secondary)
                             }

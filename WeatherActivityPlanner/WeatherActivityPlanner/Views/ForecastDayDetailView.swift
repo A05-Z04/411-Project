@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ForecastDayDetailView: View {
+    @AppStorage("weatherPlanner.temperatureUnit") private var temperatureUnit = "F"
 
     let cityName: String
     let date: String
@@ -54,14 +55,14 @@ struct ForecastDayDetailView: View {
 
                         LabeledContent(
                             "High",
-                            value: "\(Int(high.rounded()))°F"
+                            value: TemperatureDisplay.text(high, unit: temperatureUnit)
                         )
 
                         Divider()
 
                         LabeledContent(
                             "Low",
-                            value: "\(Int(low.rounded()))°F"
+                            value: TemperatureDisplay.text(low, unit: temperatureUnit)
                         )
 
                         Divider()
@@ -86,6 +87,10 @@ struct ForecastDayDetailView: View {
                                 highTemperature: high,
                                 lowTemperature: low,
                                 rainChance: rainChance
+                            )
+                            .replacingOccurrences(
+                                of: "40°F",
+                                with: TemperatureDisplay.text(40, unit: temperatureUnit)
                             )
                         )
                         .font(.body)

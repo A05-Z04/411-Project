@@ -11,10 +11,12 @@ struct ContentView: View {
         case forecast
         case search
         case favorites
+        case settings
     }
 
     private static let homeCityKey = "weatherPlanner.homeCity"
 
+    @AppStorage("weatherPlanner.appearance") private var appearance = "system"
     @State private var selectedTab: Tab = .home
 
     @State private var homeCity: City?
@@ -26,6 +28,8 @@ struct ContentView: View {
     // Location detection
     @StateObject private var locationManager = LocationManager()
     @State private var useCurrentLocation = false
+    @State private var homeLocationRequested = false
+    @State private var showLocationError = false
 
     private var cityName: String {
         homeCity?.name ?? "Fullerton"
@@ -46,7 +50,7 @@ struct ContentView: View {
         }
         return forecastCity?.name ?? "Fullerton"
     }
-    
+
     private var forecastLatitude: Double {
         if useCurrentLocation, let location = locationManager.location {
             return location.coordinate.latitude
@@ -59,6 +63,14 @@ struct ContentView: View {
             return location.coordinate.longitude
         }
         return forecastCity?.longitude ?? -117.92
+    }
+
+    private var preferredAppearance: ColorScheme? {
+        switch appearance {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
     }
 
     init() {
@@ -74,13 +86,15 @@ struct ContentView: View {
             HomeView(
                 cityName: cityName,
                 latitude: latitude,
-                longitude: longitude
+                longitude: longitude,
+                isLocating: locationManager.isLoading,
+                onUseLocation: requestHomeLocation
             ) {
                 forecastCity = homeCity
                 useCurrentLocation = false
                 selectedTab = .forecast
             }
-            .id("home-\(homeCity?.id ?? 0)")
+            .id("home-\(latitude)-\(longitude)")
             .tabItem {
                 Label("Home", systemImage: "house.fill")
             }
@@ -92,11 +106,7 @@ struct ContentView: View {
                 latitude: forecastLatitude,
                 longitude: forecastLongitude
             )
-            .id(
-                useCurrentLocation
-                ? "location-\(forecastLatitude)-\(forecastLongitude)"
-                : "forecast-\(forecastCity?.id ?? 0)"
-            )
+            .id("forecast-\(forecastLatitude)-\(forecastLongitude)")
             .tabItem {
                 Label("Forecast", systemImage: "cloud.sun.fill")
             }
@@ -104,7 +114,7 @@ struct ContentView: View {
 
             // City Search
             CitySearchView(
-                selectedCityID: forecastCity?.id,
+                selectedCityID: useCurrentLocation ? nil : forecastCity?.id,
                 onSelectCity: selectCity
             )
             .tabItem {
@@ -113,7 +123,7 @@ struct ContentView: View {
             .tag(Tab.search)
 
             // Favorite Cities
-            FavoritesView(selectedCityID: forecastCity?.id) { favorite in
+            FavoritesView(selectedCityID: useCurrentLocation ? nil : forecastCity?.id) { favorite in
                 selectCity(City(
                     id: favorite.cityID,
                     name: favorite.name,
@@ -127,38 +137,38 @@ struct ContentView: View {
                 Label("Favorites", systemImage: "star.fill")
             }
             .tag(Tab.favorites)
-        }
 
-        // Show the location button on weather screens
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if selectedTab == .home || selectedTab == .forecast {
-                VStack(spacing: 5) {
-
-                    Button {
-                        locationManager.useMyLocation()
-                    } label: {
-                        Label("Use My Location", systemImage: "location.fill")
-                    }
-                    .buttonStyle(.borderedProminent)
-
-                    if !locationManager.errorMessage.isEmpty {
-                        Text(locationManager.errorMessage)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                    }
+            // Settings
+            SettingsView(
+                homeCityName: cityName,
+                locationManager: locationManager,
+                onViewLocation: {
+                    useCurrentLocation = true
+                    selectedTab = .forecast
+                },
+                onSetHome: setHomeCity,
+                onSearchCity: {
+                    selectedTab = .search
                 }
-                .frame(maxWidth: .infinity)
-                .padding(10)
-                .background(.ultraThinMaterial)
+            )
+            .tabItem {
+                Label("Settings", systemImage: "gearshape.fill")
+            }
+            .tag(Tab.settings)
+        }
+        .preferredColorScheme(preferredAppearance)
+        .onChange(of: locationManager.isLoading) { _, isLoading in
+            if !isLoading {
+                finishHomeLocationRequest()
             }
         }
-
-        // Update the forecast after location is found
-        .onReceive(locationManager.$location) { location in
-            guard location != nil else { return }
-
-            useCurrentLocation = true
-            selectedTab = .forecast
+        .alert("Location unavailable", isPresented: $showLocationError) {
+            Button("Open App Settings") {
+                selectedTab = .settings
+            }
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(locationManager.errorMessage)
         }
 
         .confirmationDialog(
@@ -184,6 +194,27 @@ struct ContentView: View {
             }
         } message: {
             Text("View this city's forecast or use it for your Home screen.")
+        }
+    }
+
+    private func requestHomeLocation() {
+        guard !locationManager.isLoading else { return }
+        homeLocationRequested = true
+        locationManager.useMyLocation()
+        if !locationManager.isLoading {
+            finishHomeLocationRequest()
+        }
+    }
+
+    private func finishHomeLocationRequest() {
+        guard homeLocationRequested else { return }
+        homeLocationRequested = false
+
+        if locationManager.location != nil && locationManager.errorMessage.isEmpty {
+            useCurrentLocation = true
+            selectedTab = .forecast
+        } else {
+            showLocationError = true
         }
     }
 
