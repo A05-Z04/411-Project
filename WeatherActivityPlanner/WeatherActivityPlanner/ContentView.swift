@@ -88,12 +88,13 @@ struct ContentView: View {
                 latitude: latitude,
                 longitude: longitude,
                 isLocating: locationManager.isLoading,
-                onUseLocation: requestHomeLocation
-            ) {
-                forecastCity = homeCity
-                useCurrentLocation = false
-                selectedTab = .forecast
-            }
+                onUseLocation: requestHomeLocation,
+                showForecast: {
+                    forecastCity = homeCity
+                    useCurrentLocation = false
+                    selectedTab = .forecast
+                }
+            )
             .id("home-\(latitude)-\(longitude)")
             .tabItem {
                 Label("Home", systemImage: "house.fill")

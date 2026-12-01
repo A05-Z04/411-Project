@@ -4,12 +4,30 @@ import SwiftUI
 struct HomeView: View {
     @AppStorage("weatherPlanner.temperatureUnit") private var temperatureUnit = "F"
     @AppStorage("weatherPlanner.autoRefresh") private var autoRefresh = false
+    
     let cityName: String
     let latitude: Double
     let longitude: Double
     let isLocating: Bool
     let onUseLocation: () -> Void
     let showForecast: () -> Void
+
+    init(
+        cityName: String,
+        latitude: Double,
+        longitude: Double,
+        isLocating: Bool,
+        onUseLocation: @escaping () -> Void,
+        showForecast: @escaping () -> Void
+    ) {
+        self.cityName = cityName
+        self.latitude = latitude
+        self.longitude = longitude
+        self.isLocating = isLocating
+        self.onUseLocation = onUseLocation
+        self.showForecast = showForecast
+    }
+
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
