@@ -1,10 +1,3 @@
-//
-//  ForecastView.swift
-//  WeatherActivityPlanner
-//
-//  Created by Julian wang on 10/31/26.
-//
-
 import SwiftUI
 
 struct ForecastView: View {
@@ -155,6 +148,9 @@ struct ForecastView: View {
                             ForecastDayDetailView(
                                 cityName: cityName,
                                 date: formattedDate(weather.daily.time[index]),
+                                forecastDate: forecastDate(weather.daily.time[index]),
+                                latitude: latitude,
+                                longitude: longitude,
                                 weatherCode: weather.daily.weather_code[index],
                                 high: weather.daily.temperature_2m_max[index],
                                 low: weather.daily.temperature_2m_min[index],
@@ -226,6 +222,13 @@ struct ForecastView: View {
         }
 
         return outputFormatter.string(from: date)
+    }
+
+    func forecastDate(_ dateString: String) -> Date {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: dateString) ?? Date()
     }
 
     func loadWeather() async {

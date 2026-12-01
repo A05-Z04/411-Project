@@ -1,4 +1,3 @@
-
 import SwiftUI
 import SwiftData
 import Foundation
@@ -11,6 +10,7 @@ struct ContentView: View {
         case forecast
         case search
         case favorites
+        case plans
     }
 
     private static let homeCityKey = "weatherPlanner.homeCity"
@@ -23,7 +23,6 @@ struct ContentView: View {
     @State private var pendingCity: City?
     @State private var showCityOptions = false
 
-    // Location detection
     @StateObject private var locationManager = LocationManager()
     @State private var useCurrentLocation = false
 
@@ -39,14 +38,13 @@ struct ContentView: View {
         homeCity?.longitude ?? -117.92
     }
 
-    // Forecast location
     private var forecastName: String {
         if useCurrentLocation {
             return locationManager.cityName
         }
         return forecastCity?.name ?? "Fullerton"
     }
-    
+
     private var forecastLatitude: Double {
         if useCurrentLocation, let location = locationManager.location {
             return location.coordinate.latitude
@@ -70,7 +68,6 @@ struct ContentView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
 
-            // Home
             HomeView(
                 cityName: cityName,
                 latitude: latitude,
@@ -86,7 +83,6 @@ struct ContentView: View {
             }
             .tag(Tab.home)
 
-            // Forecast
             ForecastView(
                 cityName: forecastName,
                 latitude: forecastLatitude,
@@ -102,7 +98,6 @@ struct ContentView: View {
             }
             .tag(Tab.forecast)
 
-            // City Search
             CitySearchView(
                 selectedCityID: forecastCity?.id,
                 onSelectCity: selectCity
@@ -112,7 +107,6 @@ struct ContentView: View {
             }
             .tag(Tab.search)
 
-            // Favorite Cities
             FavoritesView(selectedCityID: forecastCity?.id) { favorite in
                 selectCity(City(
                     id: favorite.cityID,
@@ -127,9 +121,13 @@ struct ContentView: View {
                 Label("Favorites", systemImage: "star.fill")
             }
             .tag(Tab.favorites)
-        }
 
-        // Show the location button on weather screens
+            ActivityRSVPListView()
+                .tabItem {
+                    Label("Plans", systemImage: "calendar")
+                }
+                .tag(Tab.plans)
+        }
         .safeAreaInset(edge: .top, spacing: 0) {
             if selectedTab == .home || selectedTab == .forecast {
                 VStack(spacing: 5) {
@@ -152,15 +150,12 @@ struct ContentView: View {
                 .background(.ultraThinMaterial)
             }
         }
-
-        // Update the forecast after location is found
         .onReceive(locationManager.$location) { location in
             guard location != nil else { return }
 
             useCurrentLocation = true
             selectedTab = .forecast
         }
-
         .confirmationDialog(
             "Use \(pendingCity?.name ?? "this city")?",
             isPresented: $showCityOptions,
@@ -198,7 +193,6 @@ struct ContentView: View {
         useCurrentLocation = false
         selectedTab = .home
 
-        // Save the selected Home city
         do {
             let data = try JSONEncoder().encode(city)
             UserDefaults.standard.set(data, forKey: Self.homeCityKey)
@@ -224,7 +218,11 @@ struct ContentView: View {
 #Preview {
     ContentView()
         .modelContainer(
-            for: FavoriteCity.self,
+            for: [
+                FavoriteCity.self,
+                dbActivity.self,
+                ActivityInvitation.self
+            ],
             inMemory: true
         )
 }
