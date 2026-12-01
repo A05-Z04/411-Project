@@ -11,13 +11,14 @@ struct ContentView: View {
         case forecast
         case search
         case favorites
-        case settings
+        case plans
     }
 
     private static let homeCityKey = "weatherPlanner.homeCity"
 
     @AppStorage("weatherPlanner.appearance") private var appearance = "system"
     @State private var selectedTab: Tab = .home
+    @State private var showSettings = false
 
     @State private var homeCity: City?
     @State private var forecastCity: City?
@@ -93,6 +94,9 @@ struct ContentView: View {
                     forecastCity = homeCity
                     useCurrentLocation = false
                     selectedTab = .forecast
+                },
+                showSettings: {
+                    showSettings = true
                 }
             )
             .id("home-\(latitude)-\(longitude)")
@@ -139,25 +143,38 @@ struct ContentView: View {
             }
             .tag(Tab.favorites)
 
-            // Settings
+            // Plans
+            ActivityRSVPListView(
+                initialCityName: cityName,
+                initialLatitude: latitude,
+                initialLongitude: longitude
+            )
+                .tabItem {
+                    Label("Plans", systemImage: "calendar")
+                }
+                .tag(Tab.plans)
+
+        }
+        .preferredColorScheme(preferredAppearance)
+        .sheet(isPresented: $showSettings) {
             SettingsView(
                 homeCityName: cityName,
                 locationManager: locationManager,
                 onViewLocation: {
+                    showSettings = false
                     useCurrentLocation = true
                     selectedTab = .forecast
                 },
-                onSetHome: setHomeCity,
+                onSetHome: { city in
+                    showSettings = false
+                    setHomeCity(city)
+                },
                 onSearchCity: {
+                    showSettings = false
                     selectedTab = .search
                 }
             )
-            .tabItem {
-                Label("Settings", systemImage: "gearshape.fill")
-            }
-            .tag(Tab.settings)
         }
-        .preferredColorScheme(preferredAppearance)
         .onChange(of: locationManager.isLoading) { _, isLoading in
             if !isLoading {
                 finishHomeLocationRequest()
@@ -165,7 +182,7 @@ struct ContentView: View {
         }
         .alert("Location unavailable", isPresented: $showLocationError) {
             Button("Open App Settings") {
-                selectedTab = .settings
+                showSettings = true
             }
             Button("OK", role: .cancel) { }
         } message: {
