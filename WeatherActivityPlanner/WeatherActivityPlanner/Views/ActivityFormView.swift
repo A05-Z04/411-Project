@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct ActivityFormView: View {
+    @AppStorage("weatherPlanner.temperatureUnit") private var temperatureUnit = "F"
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
@@ -49,6 +50,7 @@ struct ActivityFormView: View {
         guard let weather else { return nil }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: weather.timezone ?? "") ?? .current
         formatter.dateFormat = "yyyy-MM-dd"
         let selectedDay = formatter.string(from: selectedDate)
         return weather.daily.time.firstIndex(of: selectedDay)
@@ -112,17 +114,26 @@ struct ActivityFormView: View {
 
                         Label(WeatherCondition.description(for: code),
                               systemImage: WeatherCondition.icon(for: code))
-                        LabeledContent("High / Low", value: "\(Int(high.rounded()))°F / \(Int(low.rounded()))°F")
+                        LabeledContent(
+                            "High / Low",
+                            value: "\(TemperatureDisplay.text(high, unit: temperatureUnit)) / \(TemperatureDisplay.text(low, unit: temperatureUnit))"
+                        )
                         LabeledContent("Rain chance", value: "\(rain)%")
 
                         Label("Activity Recommendation", systemImage: "lightbulb.fill")
                             .font(.headline)
-                        Text(ActivityWeatherRecommendation.dailyRecommendation(
-                            weatherCode: code,
-                            highTemperature: high,
-                            lowTemperature: low,
-                            rainChance: rain
-                        ))
+                        Text(
+                            ActivityWeatherRecommendation.dailyRecommendation(
+                                weatherCode: code,
+                                highTemperature: high,
+                                lowTemperature: low,
+                                rainChance: rain
+                            )
+                            .replacingOccurrences(
+                                of: "40°F",
+                                with: TemperatureDisplay.text(40, unit: temperatureUnit)
+                            )
+                        )
                         .foregroundStyle(.secondary)
                     } else if weatherError {
                         Text("Weather could not be loaded. You can still save this plan.")

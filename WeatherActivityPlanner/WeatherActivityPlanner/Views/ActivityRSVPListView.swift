@@ -2,6 +2,10 @@ import SwiftUI
 import SwiftData
 
 struct ActivityRSVPListView: View {
+    var initialCityName: String = "Fullerton"
+    var initialLatitude: Double = 33.87
+    var initialLongitude: Double = -117.92
+
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \dbActivity.date) private var activities: [dbActivity]
     @Query private var allInvitations: [ActivityInvitation]
@@ -61,7 +65,11 @@ struct ActivityRSVPListView: View {
                 }
             }
             .sheet(isPresented: $showAddPlan) {
-                ActivityFormView()
+                ActivityFormView(
+                    initialCityName: initialCityName,
+                    initialLatitude: initialLatitude,
+                    initialLongitude: initialLongitude
+                )
             }
             .confirmationDialog("Delete this plan?", isPresented: $showDeleteConfirmation) {
                 Button("Delete Plan", role: .destructive) {
@@ -90,7 +98,7 @@ struct ActivityRSVPListView: View {
     }
 }
 
-private struct ActivityPlanDetailView: View {
+struct ActivityPlanDetailView: View {
     let activity: dbActivity
     @State private var showEdit = false
 

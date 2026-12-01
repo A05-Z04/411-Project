@@ -3,6 +3,7 @@ import SwiftUI
 struct WeatherBackground: View {
 
     let weatherCode: Int?
+    @AppStorage("weatherPlanner.weatherBackgrounds") private var weatherBackgrounds = true
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -82,7 +83,7 @@ struct WeatherBackground: View {
 
     var body: some View {
         LinearGradient(
-            colors: colors,
+            colors: weatherBackgrounds ? colors : (colorScheme == .dark ? [.black, .black] : [.white, .white]),
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )

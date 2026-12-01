@@ -17,19 +17,31 @@ class ForecastViewModel: ObservableObject {
 
     private let weatherService = WeatherService()
 
-    func loadWeather(latitude: Double, longitude: Double) async {
+    @discardableResult
+    func loadWeather(latitude: Double, longitude: Double) async -> Bool {
+        guard !isLoading, !Task.isCancelled else { return false }
+
         isLoading = true
         errorMessage = nil
+        defer { isLoading = false }
 
         do {
-            weather = try await weatherService.fetchWeather(
+            let result = try await weatherService.fetchWeather(
                 latitude: latitude,
                 longitude: longitude
             )
+            try Task.checkCancellation()
+            weather = result
+            return true
+        } catch is CancellationError {
+            return false
+        } catch let error as URLError where error.code == .cancelled {
+            return false
         } catch {
+            guard !Task.isCancelled else { return false }
+            print("Weather refresh failed: \(error)")
             errorMessage = "Could not load weather data. Please try again."
+            return false
         }
-
-        isLoading = false
     }
 }

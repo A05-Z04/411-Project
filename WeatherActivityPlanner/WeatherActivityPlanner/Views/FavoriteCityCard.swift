@@ -2,6 +2,7 @@ import SwiftUI
 import Foundation
 
 struct FavoriteCityCard: View {
+    @AppStorage("weatherPlanner.temperatureUnit") private var temperatureUnit = "F"
 
     let city: FavoriteCity
     let isSelected: Bool
@@ -37,7 +38,7 @@ struct FavoriteCityCard: View {
                         Spacer()
 
                         if let weather = viewModel.weather {
-                            Text("\(Int(weather.current.temperature_2m.rounded()))°F")
+                            Text(TemperatureDisplay.text(weather.current.temperature_2m, unit: temperatureUnit))
                                 .font(.system(
                                     size: 34,
                                     weight: .medium,

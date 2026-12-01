@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct ForecastDayDetailView: View {
+    @AppStorage("weatherPlanner.temperatureUnit") private var temperatureUnit = "F"
+
     let cityName: String
     let date: String
     let forecastDate: Date
@@ -49,11 +51,24 @@ struct ForecastDayDetailView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 24))
 
                     VStack(spacing: 18) {
-                        LabeledContent("High", value: "\(Int(high.rounded()))°F")
+                        LabeledContent(
+                            "High",
+                            value: TemperatureDisplay.text(high, unit: temperatureUnit)
+                        )
+
                         Divider()
-                        LabeledContent("Low", value: "\(Int(low.rounded()))°F")
+
+                        LabeledContent(
+                            "Low",
+                            value: TemperatureDisplay.text(low, unit: temperatureUnit)
+                        )
+
                         Divider()
-                        LabeledContent("Chance of precipitation", value: "\(rainChance)%")
+
+                        LabeledContent(
+                            "Chance of precipitation",
+                            value: "\(rainChance)%"
+                        )
                     }
                     .padding(24)
                     .background(.regularMaterial)
@@ -63,12 +78,19 @@ struct ForecastDayDetailView: View {
                         Label("Activity Recommendation", systemImage: "lightbulb.fill")
                             .font(.headline)
 
-                        Text(ActivityWeatherRecommendation.dailyRecommendation(
-                            weatherCode: weatherCode,
-                            highTemperature: high,
-                            lowTemperature: low,
-                            rainChance: rainChance
-                        ))
+                        Text(
+                            ActivityWeatherRecommendation.dailyRecommendation(
+                                weatherCode: weatherCode,
+                                highTemperature: high,
+                                lowTemperature: low,
+                                rainChance: rainChance
+                            )
+                            .replacingOccurrences(
+                                of: "40°F",
+                                with: TemperatureDisplay.text(40, unit: temperatureUnit)
+                            )
+                        )
+                        .font(.body)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(24)
@@ -79,10 +101,11 @@ struct ForecastDayDetailView: View {
                         showAddPlan = true
                     } label: {
                         Label("Plan an Activity for This Day", systemImage: "calendar.badge.plus")
+                            .font(.headline)
                             .frame(maxWidth: .infinity)
+                            .padding()
                     }
                     .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
 
                     Text("Forecast for this day. Conditions may change as the date gets closer.")
                         .font(.footnote)
@@ -110,14 +133,14 @@ struct ForecastDayDetailView: View {
     NavigationStack {
         ForecastDayDetailView(
             cityName: "Fullerton",
-            date: "Tue, Dec 1",
+            date: "Wed, Dec 2",
             forecastDate: Date(),
             latitude: 33.87,
             longitude: -117.92,
-            weatherCode: 80,
-            high: 64,
-            low: 58,
-            rainChance: 90
+            weatherCode: 2,
+            high: 78,
+            low: 56,
+            rainChance: 10
         )
     }
 }

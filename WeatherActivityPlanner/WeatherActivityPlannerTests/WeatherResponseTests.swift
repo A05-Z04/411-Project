@@ -1,15 +1,10 @@
-//
-//  WeatherResponseTests.swift
-//  WeatherActivityPlanner
-//
-//  Created by Julian wang on 10/31/26.
-//
-
+import Foundation
 import XCTest
 @testable import WeatherActivityPlanner
 
 final class WeatherResponseTests: XCTestCase {
 
+    @MainActor
     func testWeatherResponseDecoding() throws {
 
         let json = """

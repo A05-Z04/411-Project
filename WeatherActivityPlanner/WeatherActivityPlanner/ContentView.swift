@@ -1,3 +1,4 @@
+
 import SwiftUI
 import SwiftData
 import Foundation
@@ -15,7 +16,9 @@ struct ContentView: View {
 
     private static let homeCityKey = "weatherPlanner.homeCity"
 
+    @AppStorage("weatherPlanner.appearance") private var appearance = "system"
     @State private var selectedTab: Tab = .home
+    @State private var showSettings = false
 
     @State private var homeCity: City?
     @State private var forecastCity: City?
@@ -23,8 +26,11 @@ struct ContentView: View {
     @State private var pendingCity: City?
     @State private var showCityOptions = false
 
+    // Location detection
     @StateObject private var locationManager = LocationManager()
     @State private var useCurrentLocation = false
+    @State private var homeLocationRequested = false
+    @State private var showLocationError = false
 
     private var cityName: String {
         homeCity?.name ?? "Fullerton"
@@ -38,6 +44,7 @@ struct ContentView: View {
         homeCity?.longitude ?? -117.92
     }
 
+    // Forecast location
     private var forecastName: String {
         if useCurrentLocation {
             return locationManager.cityName
@@ -59,6 +66,14 @@ struct ContentView: View {
         return forecastCity?.longitude ?? -117.92
     }
 
+    private var preferredAppearance: ColorScheme? {
+        switch appearance {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
+
     init() {
         let savedCity = Self.loadHomeCity()
         _homeCity = State(initialValue: savedCity)
@@ -68,38 +83,43 @@ struct ContentView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
 
+            // Home
             HomeView(
                 cityName: cityName,
                 latitude: latitude,
-                longitude: longitude
-            ) {
-                forecastCity = homeCity
-                useCurrentLocation = false
-                selectedTab = .forecast
-            }
-            .id("home-\(homeCity?.id ?? 0)")
+                longitude: longitude,
+                isLocating: locationManager.isLoading,
+                onUseLocation: requestHomeLocation,
+                showForecast: {
+                    forecastCity = homeCity
+                    useCurrentLocation = false
+                    selectedTab = .forecast
+                },
+                showSettings: {
+                    showSettings = true
+                }
+            )
+            .id("home-\(latitude)-\(longitude)")
             .tabItem {
                 Label("Home", systemImage: "house.fill")
             }
             .tag(Tab.home)
 
+            // Forecast
             ForecastView(
                 cityName: forecastName,
                 latitude: forecastLatitude,
                 longitude: forecastLongitude
             )
-            .id(
-                useCurrentLocation
-                ? "location-\(forecastLatitude)-\(forecastLongitude)"
-                : "forecast-\(forecastCity?.id ?? 0)"
-            )
+            .id("forecast-\(forecastLatitude)-\(forecastLongitude)")
             .tabItem {
                 Label("Forecast", systemImage: "cloud.sun.fill")
             }
             .tag(Tab.forecast)
 
+            // City Search
             CitySearchView(
-                selectedCityID: forecastCity?.id,
+                selectedCityID: useCurrentLocation ? nil : forecastCity?.id,
                 onSelectCity: selectCity
             )
             .tabItem {
@@ -107,7 +127,8 @@ struct ContentView: View {
             }
             .tag(Tab.search)
 
-            FavoritesView(selectedCityID: forecastCity?.id) { favorite in
+            // Favorite Cities
+            FavoritesView(selectedCityID: useCurrentLocation ? nil : forecastCity?.id) { favorite in
                 selectCity(City(
                     id: favorite.cityID,
                     name: favorite.name,
@@ -122,40 +143,52 @@ struct ContentView: View {
             }
             .tag(Tab.favorites)
 
-            ActivityRSVPListView()
+            // Plans
+            ActivityRSVPListView(
+                initialCityName: cityName,
+                initialLatitude: latitude,
+                initialLongitude: longitude
+            )
                 .tabItem {
                     Label("Plans", systemImage: "calendar")
                 }
                 .tag(Tab.plans)
+
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if selectedTab == .home || selectedTab == .forecast {
-                VStack(spacing: 5) {
-
-                    Button {
-                        locationManager.useMyLocation()
-                    } label: {
-                        Label("Use My Location", systemImage: "location.fill")
-                    }
-                    .buttonStyle(.borderedProminent)
-
-                    if !locationManager.errorMessage.isEmpty {
-                        Text(locationManager.errorMessage)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                    }
+        .preferredColorScheme(preferredAppearance)
+        .sheet(isPresented: $showSettings) {
+            SettingsView(
+                homeCityName: cityName,
+                locationManager: locationManager,
+                onViewLocation: {
+                    showSettings = false
+                    useCurrentLocation = true
+                    selectedTab = .forecast
+                },
+                onSetHome: { city in
+                    showSettings = false
+                    setHomeCity(city)
+                },
+                onSearchCity: {
+                    showSettings = false
+                    selectedTab = .search
                 }
-                .frame(maxWidth: .infinity)
-                .padding(10)
-                .background(.ultraThinMaterial)
+            )
+        }
+        .onChange(of: locationManager.isLoading) { _, isLoading in
+            if !isLoading {
+                finishHomeLocationRequest()
             }
         }
-        .onReceive(locationManager.$location) { location in
-            guard location != nil else { return }
-
-            useCurrentLocation = true
-            selectedTab = .forecast
+        .alert("Location unavailable", isPresented: $showLocationError) {
+            Button("Open App Settings") {
+                showSettings = true
+            }
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(locationManager.errorMessage)
         }
+
         .confirmationDialog(
             "Use \(pendingCity?.name ?? "this city")?",
             isPresented: $showCityOptions,
@@ -182,6 +215,27 @@ struct ContentView: View {
         }
     }
 
+    private func requestHomeLocation() {
+        guard !locationManager.isLoading else { return }
+        homeLocationRequested = true
+        locationManager.useMyLocation()
+        if !locationManager.isLoading {
+            finishHomeLocationRequest()
+        }
+    }
+
+    private func finishHomeLocationRequest() {
+        guard homeLocationRequested else { return }
+        homeLocationRequested = false
+
+        if locationManager.location != nil && locationManager.errorMessage.isEmpty {
+            useCurrentLocation = true
+            selectedTab = .forecast
+        } else {
+            showLocationError = true
+        }
+    }
+
     private func selectCity(_ city: City) {
         pendingCity = city
         showCityOptions = true
@@ -193,6 +247,7 @@ struct ContentView: View {
         useCurrentLocation = false
         selectedTab = .home
 
+        // Save the selected Home city
         do {
             let data = try JSONEncoder().encode(city)
             UserDefaults.standard.set(data, forKey: Self.homeCityKey)
@@ -218,11 +273,7 @@ struct ContentView: View {
 #Preview {
     ContentView()
         .modelContainer(
-            for: [
-                FavoriteCity.self,
-                dbActivity.self,
-                ActivityInvitation.self
-            ],
+            for: FavoriteCity.self,
             inMemory: true
         )
 }
