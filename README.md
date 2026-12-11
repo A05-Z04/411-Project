@@ -1,18 +1,18 @@
 # Weather Activity Planner
 
-Weather Activity Planner is an iOS app built for **CPSC 411 – iOS Mobile Development** at **California State University, Fullerton**. It brings weather forecasts and activity planning into one place, so users can check conditions before making plans.
+We built Weather Activity Planner for our CPSC 411 class at California State University, Fullerton. The app helps people plan activities around the weather. Users can check forecasts, save their favorite cities, and organize upcoming plans in one place.
 
-The app is written in Swift with SwiftUI. It uses the **Open-Meteo APIs** for weather and city lookup, **SwiftData** for locally saved records, and **AppStorage** for preferences.
+We used Swift and SwiftUI to build the app, Open-Meteo for weather and city search, and SwiftData to save information on the device.
 
 ## Features
 
-- **Home:** See current conditions for a preferred city, today's highs and lows, rain chance, and upcoming activities.
-- **Forecast:** Check current weather, the next 24 hours, and a seven-day forecast. Tap a day for details and a weather-based activity recommendation.
-- **City Search:** Look up cities using the Open-Meteo Geocoding API, select a city to view its forecast, or make it the home city.
-- **Favorites:** Save and remove cities for quick access to their weather.
-- **Plans:** Create, edit, and delete activities with a title, date, city, indoor/outdoor choice, and optional notes. Start a plan directly from the forecast day-details screen.
-- **RSVPs:** Add friends to a plan, track **Pending**, **Going**, and **Declined** responses, and see response totals. This is a *local RSVP tracker*, not a real invitation or messaging service.
-- **Settings:** Choose Light, Dark, or System appearance; Fahrenheit or Celsius; weather-themed backgrounds; automatic refresh; and location/home-city preferences.
+- **Home:** Check today's weather and upcoming activities. Refresh the weather and see when it was last updated.
+- **Forecast:** View current conditions, the next 24 hours, and the seven-day forecast. Compare precipitation chances or tap a date for details and activity suggestions.
+- **City Search:** Search for a city or explore suggested locations. View its weather or set it as your home city.
+- **Favorites:** Save cities and see their current weather, local time, and time zone. Remove them whenever needed.
+- **Plans:** Add, edit, or delete activities. Each plan can have a date, location, indoor/outdoor setting, and notes. Plans can also be created from the daily forecast.
+- **RSVPs:** Add friends to a plan and keep track of who is going, pending, or declined. Responses are entered and saved locally.
+- **Settings:** Change the appearance, temperature units, weather backgrounds, auto refresh, and location preferences.
 
 ## Screenshots
 
@@ -52,6 +52,8 @@ All screenshots below were captured from the running iPhone simulator in Dark Mo
 |---|---|
 | Swift | Application logic and data types |
 | SwiftUI | Views, navigation, forms, and state-driven interface |
+| Swift Charts | Weekly precipitation bar chart |
+| Core Location and MapKit | Device location and city lookup |
 | Xcode | Building, running, and testing the iOS app |
 | Open-Meteo Forecast API | Current, hourly, and daily weather |
 | Open-Meteo Geocoding API | Searching cities and their coordinates |
@@ -64,36 +66,65 @@ All screenshots below were captured from the running iPhone simulator in Dark Mo
 
 ### Weather and city lookup
 
-1. A user chooses a city, or uses their device location if permission is granted.
-2. The app obtains that location's latitude and longitude. City Search uses the Open-Meteo Geocoding API.
-3. `WeatherService.swift` makes an asynchronous `URLSession` request to the Open-Meteo Forecast API.
-4. `JSONDecoder` converts the JSON response into `Codable` models in `WeatherResponse.swift`.
-5. `ForecastViewModel.swift` manages weather data, loading states, and errors; SwiftUI displays the result.
-6. The selected day's forecast can be passed to the planning form. `ActivityWeatherRecommendation.swift` supplies a rule-based suggestion based on temperature, weather code, and precipitation probability.
+1. Choose a city or allow the app to use your current location.
+2. The Open-Meteo Geocoding API provides the city's coordinates when searching by name.
+3. WeatherService.swift uses URLSession to request the weather for those coordinates.
+4. JSONDecoder reads the response into the Codable models in WeatherResponse.swift.
+5. ForecastViewModel.swift passes the weather data and loading or error messages to the views.
+6. When a user plans an activity, ActivityWeatherRecommendation.swift uses the forecast temperature, weather code, and precipitation chance to suggest whether conditions are suitable.
 
-The app requests weather when needed rather than building its own permanent weather database.
+### APIs used
 
-### Local storage and personalization
+- [Open-Meteo Forecast API](https://open-meteo.com/en/docs): Provides current weather, 24 hourly forecasts, seven daily forecasts, and the city's time zone. Endpoint: https://api.open-meteo.com/v1/forecast
+- [Open-Meteo Geocoding API](https://open-meteo.com/en/docs/geocoding-api): Finds up to 10 matching cities and their coordinates. Endpoint: https://geocoding-api.open-meteo.com/v1/search
 
-The app stores user-specific data on the device:
+We use the free non-commercial service for this class project. No API key is needed. Weather data comes from Open-Meteo. See their [API usage limits](https://open-meteo.com/en/pricing).
 
-- `FavoriteCity`: Saved cities, their identifying information, and coordinates.
-- `dbActivity`: Activity title, date/time, city, coordinates, indoor/outdoor setting, and notes.
-- `ActivityInvitation`: Friend name, RSVP status, and the ID of the associated activity.
+### Saving user data
 
-SwiftData stores those records so they can be retrieved after the app closes and reopens. The RSVP screen links invitations to a saved plan by activity ID, and removing a plan removes its associated local invitations.
+We use SwiftData to save three types of records:
 
-Smaller preferences are kept with `@AppStorage`, including the selected home city, temperature units, and appearance settings. The app does not require user accounts or a separate cloud database.
+- **FavoriteCity:** Stores saved cities and their coordinates.
+- **dbActivity:** Stores the name, date, location, indoor/outdoor choice, and notes for an activity.
+- **ActivityInvitation:** Stores a friend's name, RSVP status, and the ID of the activity.
 
-### SwiftUI design
+These records are available when the app is reopened. Deleting a plan also removes its associated RSVP records. AppStorage saves settings such as temperature units, appearance, weather backgrounds, and auto refresh. The home city is saved as JSON in UserDefaults.
 
-The app uses `TabView` for its five main tabs (**Home**, **Forecast**, **Search**, **Favorites**, **Plans**) and uses `NavigationStack`, `NavigationLink`, and sheets to open supporting screens. It also uses `List`, `Form`, `TextField`, `DatePicker`, `Toggle`, `Picker`, `Button`, `ScrollView`, and alerts.
+### Navigation and appearance
 
-State-management tools include `@State`, `@StateObject`, `@Published`, `@Query`, and `@AppStorage`. Weather cards fade into view, and weather-based backgrounds animate when conditions change. Motion is reduced when the system's **Reduce Motion** preference is enabled. The app supports Light and Dark appearances.
+The five main tabs are Home, Forecast, Search, Favorites, and Plans. We use TabView to switch between them and NavigationStack, NavigationLink, and sheets to open other screens. For example, users can go from Forecast to Day Details, create a plan for that date, and find it again in Plans.
+
+We use @State and @StateObject to manage view state, @Published for weather updates, @Query to read saved records, and @AppStorage for preferences.
+
+The current weather card fades into view, the background changes with the weather, and the favorite button bounces when its saved state changes. The app supports Light Mode, Dark Mode, and the system's Reduce Motion setting.
+
+### Swift data structures and types
+
+| Type | How we used it |
+|---|---|
+| Array | Stores city search results, daily weather codes, and precipitation percentages. |
+| Struct | City and WeatherResponse hold the data returned by the APIs. |
+| Class | ForecastViewModel manages weather data; FavoriteCity stores a saved city. |
+| Enum | ContentView.Tab identifies which tab is selected. |
+| Optional | HourlyWeather? and String? allow for missing forecast or city region data. |
+
+### SwiftUI controls
+
+| Control | How we used it |
+|---|---|
+| List | Shows search results, favorites, and saved activities. |
+| Form | Groups activity fields and settings. |
+| TextField | Lets users enter activity names, notes, and city searches. |
+| DatePicker | Selects the date and time for an activity. |
+| Toggle | Turns options on or off, such as auto refresh or outdoor activities. |
+| Picker | Changes appearance, temperature units, and RSVP status. |
+| Button | Refreshes weather, saves activities, and selects or removes cities. |
+| ScrollView | Lets users scroll through the forecasts. |
+| Confirmation dialog | Asks users how to use a selected city or whether to delete a plan. |
 
 ## How to Run
 
-1. Install Xcode on a Mac with an available iPhone simulator.
+1. Install Xcode on a Mac with an iPhone simulator running iOS 26.5 or later. The project's iOS deployment target is 26.5.
 2. Clone this repository:
 
    ```bash
@@ -107,7 +138,7 @@ State-management tools include `@State`, `@StateObject`, `@Published`, `@Query`,
    open WeatherActivityPlanner/WeatherActivityPlanner.xcodeproj
    ```
 
-4. Select the `WeatherActivityPlanner` scheme and an iPhone simulator.
+4. Select the WeatherActivityPlanner scheme and an iPhone simulator.
 5. Press **Command + B** to build, then **Command + R** to run.
 6. Optionally allow location access; city search can be used without it.
 
@@ -115,28 +146,27 @@ An internet connection is needed for fresh API weather and city search results. 
 
 ## Testing
 
-The repository includes tests covering weather JSON decoding, weather-code interpretation, weather recommendations, and activity model behavior. During development, we also manually checked the main navigation, forecast display, city search, favorites, activity creation/editing/deletion, RSVP status changes, and settings.
+We included tests for decoding weather data, interpreting weather codes, activity recommendations, and the activity model. During development we also checked navigation, forecasts, city search, favorites, saved plans, RSVPs, and settings in the simulator.
 
-In Xcode, use **Command + U** to run the available test suite. Build and test results depend on the selected Xcode version, simulator, and local environment.
+Press **Command + U** in Xcode to run the tests.
 
 ## Known Limitations
 
-- Open-Meteo provides a limited forecast window, so a future activity may be saved without weather data for its date.
-- Current weather and city lookups require a network connection.
-- Favorites, activities, and RSVP data are stored locally and do not automatically sync to other devices.
-- RSVPs are tracked by the user inside the app. No messages, invitations, or push notifications are sent to friends.
-- Activity recommendations are based on predefined weather rules, not machine learning.
+- Weather forecasts are limited to the available forecast dates.
+- Weather updates and city searches need an internet connection.
+- Saved cities, plans, and RSVP responses stay on the device. They do not sync between devices.
+- RSVP responses are entered manually. The app does not send invitations or notifications.
+- Activity recommendations use simple weather rules.
 
 ## Challenges and What We Learned
 
-A major challenge was handling asynchronous API requests while keeping loading, error, and forecast screens responsive. We also worked with JSON models, optional hourly values, date and time formatting, and passing a selected forecast date into the activity form.
+One challenge was loading weather from the API without getting the screens stuck while waiting for a response. We also had to handle missing weather data, format dates for different cities, and pass forecast information into the activity form.
 
-As a team, we merged independently developed features into one Xcode project, resolved integration and navigation issues, and tested how SwiftData records behaved across screens. The project gave us practice with SwiftUI, networking, local persistence, tests, Git branches, and pull requests.
-
+Since we worked on separate branches, we had to coordinate our changes and fix issues when connecting the screens. This project helped us get more comfortable with SwiftUI, API requests, SwiftData, and working together using Git.
 
 ## Extra Credit: Weekly Precipitation Chart
 
-The Forecast tab uses Swift Charts to compare seven days of Open-Meteo data for the selected city. Each bar shows that day's highest hourly chance of precipitation. The chart highlights the lowest values in teal so users can compare dates for outdoor plans.
+We used Swift Charts to display the highest hourly chance of precipitation for each of the next seven days. PrecipitationChartView.swift pairs the dates with the precipitation_probability_max values from Open-Meteo. The graph ranges from 0% to 100% and uses teal for the lowest chances, including tied days. The weather icons also help users compare days before making outdoor plans.
 
 <img src="screenshots/weekly-precipitation.png" width="260" alt="Weekly Precipitation Chart">
 
@@ -144,7 +174,15 @@ In the iPhone simulator, we verified that all seven percentages and weather icon
 
 ## Team
 
-- **Sahil Modi:** Home screen, navigation, Settings, appearance, location improvements, and UI animation.
+- **Sahil Modi:**
+  - Built the Home screen and tab navigation, including the refresh button, pull-to-refresh, and last updated time.
+  - Added the option to preview a city's weather or save it as the home city.
+  - Expanded the forecast with daily details, hourly cards, local forecast times, and day/night icons.
+  - Improved search with suggested cities, and added current weather, local time, and removal controls to Favorites.
+  - Worked on Settings, temperature units, auto refresh, saved preferences, and location permissions.
+  - Added weather backgrounds, appearance options, and animations with Reduce Motion support.
+  - Built and tested the weekly precipitation chart and helped update the project documentation.
+
 - **Julian Wang:** Open-Meteo weather integration, weather models, Forecast screens, activity recommendations, Plans interface, local RSVP system, and feature integration.
 - **Adrian Zacapala:** City Search, Geocoding API integration, Favorites, and the activity database model.
 
