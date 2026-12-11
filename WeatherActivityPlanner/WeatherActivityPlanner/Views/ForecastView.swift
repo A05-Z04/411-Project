@@ -131,6 +131,12 @@ struct ForecastView: View {
                     )
                 }
 
+                // Compare daily precipitation chances using the existing forecast.
+                PrecipitationChartView(
+                    daily: weather.daily,
+                    cityName: cityName
+                )
+
                 VStack(alignment: .leading, spacing: 6) {
                     Label("7-Day Forecast", systemImage: "calendar")
                         .font(.title2)
