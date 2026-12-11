@@ -133,6 +133,15 @@ A major challenge was handling asynchronous API requests while keeping loading, 
 
 As a team, we merged independently developed features into one Xcode project, resolved integration and navigation issues, and tested how SwiftData records behaved across screens. The project gave us practice with SwiftUI, networking, local persistence, tests, Git branches, and pull requests.
 
+
+## Extra Credit: Weekly Precipitation Chart
+
+The Forecast tab uses Swift Charts to compare seven days of Open-Meteo data for the selected city. Each bar shows that day's highest hourly chance of precipitation. The chart highlights the lowest values in teal so users can compare dates for outdoor plans.
+
+<img src="screenshots/weekly-precipitation.png" width="260" alt="Weekly Precipitation Chart">
+
+In the iPhone simulator, we verified that all seven percentages and weather icons matched the forecast list for Santa Ana.
+
 ## Team
 
 - **Sahil Modi:** Home screen, navigation, Settings, appearance, location improvements, and UI animation.
